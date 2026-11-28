@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run demo
+      - run: npm run verify
+      - name: Tamper check (verify must fail)
+        run: |
+          node -e 'const fs=require("fs");const f=".data/receipts.jsonl";const l=fs.readFileSync(f,"utf8").trim().split("\n");const r=JSON.parse(l[1]);r.decision="allow";l[1]=JSON.stringify(r);fs.writeFileSync(f,l.join("\n")+"\n")'
+          if node dist/src/cli.js verify; then echo "verify accepted a tampered log"; exit 1; else echo "tamper detected as expected"; fi
